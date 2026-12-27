@@ -27,4 +27,8 @@ if ($testDbExit -ne 0) {
 }
 
 $code = Invoke-Php @((Join-Path $Root 'test\smoke.php'))
+$dropDbExit = Invoke-MariaRoot "DROP DATABASE IF EXISTS $testDbName;"
+if ($dropDbExit -ne 0 -and $code -eq 0) {
+    exit 1
+}
 exit $code

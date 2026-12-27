@@ -1,18 +1,25 @@
 import React, { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
+import { useAuth } from '../lib/auth'
 import { toast } from '../lib/toast'
 
 export default function Verify() {
+  const { user } = useAuth()
   const [code, setCode] = useState('')
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState<any>(null)
   const [error, setError] = useState('')
+  const [choice, setChoice] = useState<any>(null)
+  const [choiceLoading, setChoiceLoading] = useState(false)
+  const [choiceError, setChoiceError] = useState('')
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
     setResult(null)
+    setChoice(null)
+    setChoiceError('')
     setLoading(true)
     try {
       const data = await api.get(`/api/verify/${encodeURIComponent(code)}`)
@@ -23,6 +30,19 @@ export default function Verify() {
       toast(err.message || 'Verification failed', 'error')
     } finally {
       setLoading(false)
+    }
+  }
+
+  const showMyChoice = async () => {
+    setChoiceError('')
+    setChoiceLoading(true)
+    try {
+      const data = await api.post('/api/my/ballot', { receipt: code })
+      setChoice(data)
+    } catch (err: any) {
+      setChoiceError(err.message || 'Could not load your recorded choice.')
+    } finally {
+      setChoiceLoading(false)
     }
   }
 
@@ -77,14 +97,13 @@ export default function Verify() {
                 </svg>
                 Ballot verified
               </h3>
+              <p className="text-sm text-text-secondary mb-4">
+                This receipt proves your ballot was included in the tally. It does not reveal how you voted.
+              </p>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <p className="text-xs text-text-faint uppercase">Election</p>
                   <p className="text-text">{result.election?.title}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-text-faint uppercase">Recorded choice</p>
-                  <p className="text-text">{result.candidate?.name}{result.candidate?.party ? ` · ${result.candidate.party}` : ''}</p>
                 </div>
                 <div>
                   <p className="text-xs text-text-faint uppercase">Status</p>
@@ -95,11 +114,29 @@ export default function Verify() {
                   <p className="text-text font-mono text-xs break-all">{code}</p>
                 </div>
               </div>
-              <div className="mt-4">
+              <div className="mt-4 flex flex-wrap gap-2">
                 <Link to={`/election/${result.election.id}`} className="btn btn-outline btn-sm">
                   View this election
                 </Link>
+                {user ? (
+                  <button type="button" className="btn btn-outline btn-sm" onClick={showMyChoice} disabled={choiceLoading}>
+                    {choiceLoading ? 'Loading…' : 'Show my recorded choice'}
+                  </button>
+                ) : (
+                  <Link to="/login" className="btn btn-ghost btn-sm">Sign in to see your choice</Link>
+                )}
               </div>
+              {choiceError && <p role="alert" className="text-sm text-[var(--danger)] mt-3 mb-0">{choiceError}</p>}
+              {choice && (
+                <div className="mt-4 rounded border border-[var(--line)] bg-[var(--panel)] p-3">
+                  <p className="text-xs text-text-faint uppercase mb-1">Your recorded choice</p>
+                  <p className="text-text mb-0">
+                    {choice.candidates?.length
+                      ? choice.candidates.map((candidate: any) => candidate.name).join(' → ')
+                      : choice.candidate?.name || 'No choice recorded'}
+                  </p>
+                </div>
+              )}
             </div>
           )}
         </div>

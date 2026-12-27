@@ -1420,21 +1420,10 @@ function api_routes(): array
         // persist root if missing
         db_exec('UPDATE elections SET merkle_root = ? WHERE id = ? AND (merkle_root IS NULL OR merkle_root = ?)', [$merkleRoot, (int) $vote['election_id'], '']);
 
-        $choices = db_all(
-            'SELECT c.name, c.party FROM vote_choices vc JOIN candidates c ON c.id = vc.candidate_id WHERE vc.vote_id = ?',
-            [$vote['vote_id']],
-        );
-        $candidates = [];
-        foreach ($choices as $c) {
-            $candidates[] = ['name' => $c['name'], 'party' => $c['party']];
-        }
-
         send_json(200, [
             'valid' => true,
             'counted' => true,
             'election' => ['id' => (int) $vote['election_id'], 'title' => $vote['election_title']],
-            'candidate' => $candidates[0] ?? ['name' => '', 'party' => ''],
-            'candidates' => $candidates,
             'merkleRoot' => $merkleRoot,
             'merkleLeaf' => $leaf,
             'merkleProof' => $proof,
@@ -1442,6 +1431,47 @@ function api_routes(): array
             'merkleTotal' => count($leaves),
         ]);
     });
+
+    $add('POST', '/api/my/ballot', static function (array $ctx): void {
+        ensure_limit('my-ballot:' . $ctx['user']['id'], 60, 60, 'Too many ballot lookups. Wait a moment.');
+        $code = normalize_receipt($ctx['body']['receipt'] ?? $ctx['body']['code'] ?? '');
+        if (preg_match('/^OB[A-Z0-9]{16}$/', $code) !== 1) {
+            fail(404, 'No ballot matches that receipt code.', 'receipt_not_found');
+        }
+
+        $vote = db_one(
+            'SELECT v.id AS vote_id, e.id AS election_id, e.title AS election_title
+             FROM votes v
+             JOIN elections e ON e.id = v.election_id
+             WHERE v.receipt_hash IN (?, ?)',
+            [receipt_hash($code), legacy_receipt_hash($code)],
+        );
+        if ($vote === null) {
+            fail(404, 'No ballot matches that receipt code.', 'receipt_not_found');
+        }
+
+        $choices = db_all(
+            'SELECT c.id, c.name, c.party
+             FROM vote_choices vc
+             JOIN candidates c ON c.id = vc.candidate_id
+             WHERE vc.vote_id = ?
+             ORDER BY vc.rank ASC, c.id ASC',
+            [(string) $vote['vote_id']],
+        );
+        $candidates = array_map(static fn (array $c): array => [
+            'id' => (int) $c['id'],
+            'name' => (string) $c['name'],
+            'party' => (string) $c['party'],
+        ], $choices);
+
+        send_json(200, [
+            'valid' => true,
+            'counted' => true,
+            'election' => ['id' => (int) $vote['election_id'], 'title' => $vote['election_title']],
+            'candidate' => $candidates[0] ?? ['id' => 0, 'name' => '', 'party' => ''],
+            'candidates' => $candidates,
+        ]);
+    }, ['auth' => true]);
 
     $add('GET', '/api/elections/:id/audit', static function (array $ctx): void {
         $id = (int) $ctx['params']['id'];

@@ -433,14 +433,27 @@ try {
         assert_same('already_voted', $res['data']['error']['code']);
     });
 
-    step('verifies the receipt and reveals its choice', static function () use ($voter, &$receipt, &$demoElectionId): void {
+    step('verifies the receipt without revealing its choice', static function () use ($voter, &$receipt, &$demoElectionId): void {
         $res = $voter->request('GET', '/api/verify/' . rawurlencode((string) $receipt));
         assert_same(200, $res['status']);
         assert_same(true, $res['data']['valid']);
         assert_same(true, $res['data']['counted']);
         assert_same($demoElectionId, $res['data']['election']['id']);
-        assert_true(!empty($res['data']['candidate']['name']));
+        assert_true(!array_key_exists('candidate', $res['data']), 'Public receipt verification must not reveal the choice.');
+        assert_true(!array_key_exists('candidates', $res['data']), 'Public receipt verification must not reveal ranked choices.');
         assert_true(!array_key_exists('castAt', $res['data']), 'Ballots must not expose a timestamp.');
+    });
+
+    step('authenticated voter can view their own recorded choice', static function () use ($voter, &$receipt): void {
+        $res = $voter->request('POST', '/api/my/ballot', ['receipt' => $receipt]);
+        assert_same(200, $res['status'], $res['text']);
+        assert_true(!empty($res['data']['candidate']['name']), 'Authenticated ballot lookup should return the recorded choice: ' . $res['text']);
+    });
+
+    step('rejects anonymous my-ballot lookup', static function () use ($base, &$receipt): void {
+        $anonymous = new Client($base);
+        $res = $anonymous->request('POST', '/api/my/ballot', ['receipt' => $receipt]);
+        assert_same(401, $res['status']);
     });
 
     step('rejects an unknown receipt', static function () use ($voter): void {
@@ -619,6 +632,13 @@ try {
         assert_same(400, $res['status']);
     });
 
+    step('keeps ballot schema unlinkable to voters', static function (): void {
+        foreach (['voter_id', 'voter_hash', 'user_id', 'cast_at', 'created_at'] as $column) {
+            assert_true(!db_column_exists('votes', $column), 'votes must not contain voter-linkable column: ' . $column);
+        }
+        assert_true(db_column_exists('participation', 'voter_id'), 'participation must remain the who-voted table.');
+    });
+
     step('records an audit trail', static function () use ($admin): void {
         $res = $admin->request('GET', '/api/admin/audit?limit=50');
         assert_same(200, $res['status']);
@@ -628,7 +648,9 @@ try {
             if ($entry['action'] === 'vote.cast') {
                 $hasVoteCast = true;
                 $details = (array) $entry['details'];
-                assert_true(!array_key_exists('candidateId', $details), 'Ballots must stay secret in the audit log.');
+                foreach (['candidateId', 'candidate', 'candidates', 'choice', 'choices', 'rank'] as $secretKey) {
+                    assert_true(!array_key_exists($secretKey, $details), 'Ballots must stay secret in the audit log: ' . $secretKey);
+                }
             }
         }
         assert_true($hasVoteCast, 'Expected a vote.cast audit entry.');
