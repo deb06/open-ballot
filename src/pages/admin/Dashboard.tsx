@@ -48,7 +48,6 @@ export default function AdminDashboard() {
   const [stats, setStats] = useState<Stats | null>(null)
   const { isAdmin, isOrgAdmin } = useAuth()
   const isPlatformAdmin = isAdmin()
-  const isOrgAdminUser = isPlatformAdmin || isOrgAdmin()
 
   useEffect(() => {
     const load = async () => {
@@ -71,7 +70,7 @@ export default function AdminDashboard() {
 
   const links = quickLinks.filter((link) => {
     if (link.platformAdmin) return isPlatformAdmin
-    if (link.orgAdmin) return isOrgAdminUser
+    if (link.orgAdmin) return isOrgAdmin()
     return link.always
   })
 

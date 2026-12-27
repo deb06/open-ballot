@@ -6,7 +6,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const location = useLocation()
   const { user } = useAuth()
   const isPlatformAdmin = user?.role === 'admin'
-  const isOrgAdmin = user?.role === 'admin' || user?.role === 'org_admin'
+  const isOrgAdmin = user?.role === 'org_admin'
 
   const navItems = [
     { label: 'Overview', href: '/admin', always: true },
