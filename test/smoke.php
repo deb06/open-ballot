@@ -656,6 +656,15 @@ try {
         assert_true($hasVoteCast, 'Expected a vote.cast audit entry.');
     });
 
+    step('public audit chain redacts personal data', static function () use ($base): void {
+        $res = http_request('GET', $base . '/api/audit/chain', null, ['Accept: application/json']);
+        assert_same(200, $res['status']);
+        assert_true(!str_contains($res['text'], 'voter@example.test'), 'Public audit chain must not expose voter emails.');
+        assert_true(!str_contains($res['text'], 'admin@openballot.local'), 'Public audit chain must not expose admin emails.');
+        $data = json_decode($res['text'], true);
+        assert_true(is_array($data['entries'] ?? null), 'Public audit chain must return entries.');
+    });
+
     step('changes the voter password and invalidates old credentials', static function () use ($voter): void {
         $wrong = $voter->request('POST', '/api/auth/password', [
             'currentPassword' => 'nope',

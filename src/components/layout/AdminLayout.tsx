@@ -12,7 +12,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     { label: 'Overview', href: '/admin', always: true },
     { label: 'Elections', href: '/admin/elections', always: true },
     { label: 'Voters', href: '/admin/users', always: true },
-    { label: 'Polls', href: '/admin/polls', always: true },
+    { label: 'Polls', href: '/admin/polls', platformAdmin: true },
     { label: 'Organization', href: '/admin/org', orgAdmin: true },
     { label: 'Members', href: '/admin/members', orgAdmin: true },
     { label: 'All organizations', href: '/admin/organizations', platformAdmin: true },

@@ -1598,20 +1598,40 @@ function api_routes(): array
     });
 
     $add('GET', '/api/audit/chain', static function (array $ctx): void {
-        $rows = db_all('SELECT a.*, u.name AS actor_name FROM audit_log a LEFT JOIN users u ON u.id = a.actor_id ORDER BY a.id ASC');
+        $rows = db_all('SELECT a.*, u.role AS actor_role FROM audit_log a LEFT JOIN users u ON u.id = a.actor_id ORDER BY a.id ASC');
         $prev = str_repeat('0', 64);
         $entries = [];
+        $safeKeys = ['electionId', 'organizationId', 'pollId', 'slug', 'title', 'status', 'role', 'type', 'reason', 'id'];
         foreach ($rows as $r) {
             $details = safe_json($r['details']);
-            $entry = sprintf('%s|%s|%s|%s', $r['created_at'], $r['actor_name'] ?? 'system', $r['action'], is_string($details) ? $details : json_encode($details));
-            $hash = hash_hmac('sha256', $prev . $entry, (string) config('app_name'));
+            $detailsArray = is_array($details) ? $details : (array) $details;
+            $safeDetails = [];
+            foreach ($safeKeys as $key) {
+                if (!array_key_exists($key, $detailsArray)) {
+                    continue;
+                }
+                $value = $detailsArray[$key];
+                if (is_int($value) || is_string($value) || is_bool($value)) {
+                    $safeDetails[$key] = $value;
+                }
+            }
+            $actor = match ((string) ($r['actor_role'] ?? '')) {
+                'admin' => 'administrator',
+                'org_admin' => 'organization administrator',
+                'observer' => 'observer',
+                'voter' => 'voter',
+                default => 'system',
+            };
+            $encodedDetails = json_encode($safeDetails, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '{}';
+            $entry = sprintf('%s|%s|%s|%s', $r['created_at'], $actor, $r['action'], $encodedDetails);
+            $hash = hash_hmac('sha256', $prev . $entry, app_secret());
             $entries[] = [
                 'id' => (int) $r['id'],
                 'createdAt' => sql_to_iso($r['created_at']),
                 'rawCreatedAt' => (string) $r['created_at'],
-                'actor' => $r['actor_name'] ?? 'system',
+                'actor' => $actor,
                 'action' => $r['action'],
-                'details' => is_string($details) ? $details : json_encode($details),
+                'details' => $encodedDetails,
                 'hash' => $hash,
             ];
             $prev = $hash;
@@ -1620,7 +1640,7 @@ function api_routes(): array
             'entries' => $entries,
             'head' => $prev,
             'algorithm' => 'HMAC-SHA256',
-            'keyHint' => (string) config('app_name'),
+            'keyHint' => 'server-held',
         ]);
     });
 

@@ -66,16 +66,16 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
 }
 
 function RequireAdmin({ children }: { children: React.ReactNode }) {
-  const { user, isAdmin, loading } = useAuth()
+  const { user, isAdmin, isOrgAdmin, loading } = useAuth()
   if (loading) return <div className="loading-screen">Loading...</div>
-  if (!user || !isAdmin()) return <Navigate to="/login" replace />
+  if (!user || (!isAdmin() && !isOrgAdmin())) return <Navigate to="/login" replace />
   return <>{children}</>
 }
 
-function RequireOrgAdmin({ children }: { children: React.ReactNode }) {
-  const { user, isOrgAdmin, loading } = useAuth()
+function RequirePlatformAdmin({ children }: { children: React.ReactNode }) {
+  const { user, isAdmin, loading } = useAuth()
   if (loading) return <div className="loading-screen">Loading...</div>
-  if (!user || !isOrgAdmin()) return <Navigate to="/login" replace />
+  if (!user || !isAdmin()) return <Navigate to="/login" replace />
   return <>{children}</>
 }
 
@@ -139,13 +139,13 @@ function AppRoutes() {
           <Route path="election/:id" element={<AdminElections />} />
           <Route path="users" element={<AdminUsers />} />
           <Route path="audit" element={<AdminAudit />} />
-          <Route path="polls" element={<AdminPolls />} />
-          <Route path="webhooks" element={<AdminWebhooks />} />
-          <Route path="api-keys" element={<AdminApiKeys />} />
+          <Route path="polls" element={<RequirePlatformAdmin><AdminPolls /></RequirePlatformAdmin>} />
+          <Route path="webhooks" element={<RequirePlatformAdmin><AdminWebhooks /></RequirePlatformAdmin>} />
+          <Route path="api-keys" element={<RequirePlatformAdmin><AdminApiKeys /></RequirePlatformAdmin>} />
           <Route path="schema" element={<AdminSchema />} />
           <Route path="org" element={<AdminOrganization />} />
           <Route path="members" element={<AdminMembers />} />
-          <Route path="organizations" element={<AdminOrganizations />} />
+          <Route path="organizations" element={<RequirePlatformAdmin><AdminOrganizations /></RequirePlatformAdmin>} />
         </Route>
 
         {/* Polls */}

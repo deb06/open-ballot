@@ -101,7 +101,7 @@ export default function Home() {
     <div className="space-y-0">
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.2fr)_minmax(18rem,0.8fr)] gap-8 max-w-7xl mx-auto px-4 items-center">
         <section className="hero relative overflow-hidden grid-cols-1 min-w-0">
-          <div className="relative z-10 w-full min-w-0 py-12 lg:py-20">
+          <div className="relative z-10 w-full min-w-0 py-6 lg:py-10">
             <div className="space-y-7">
               <p className="eyebrow">Secret ballot · Receipt-verifiable · Public audit chain</p>
               <h1 className="type-display text-text">
