@@ -149,7 +149,7 @@ export default function ElectionDetail() {
           )}
 
           {receipt && (
-            <section className="surface-primary mt-6" aria-live="polite">
+            <section className="surface-primary receipt-confirm mt-6" aria-live="polite">
               <p className="eyebrow">Ballot cast</p>
               <h2 className="type-h2 text-text mb-2">Keep this receipt</h2>
               <p className="type-card text-text-secondary">
