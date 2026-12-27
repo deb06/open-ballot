@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { lazy, Suspense, useEffect, useState } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { AuthProvider, useAuth } from './lib/auth'
 import { toast } from './lib/toast'
@@ -40,22 +40,22 @@ import Join from './pages/auth/Join'
 // Account pages
 import Account from './pages/account/Account'
 
-// Admin pages
-import AdminDashboard from './pages/admin/Dashboard'
-import AdminElections from './pages/admin/Elections'
-import AdminUsers from './pages/admin/Users'
-import AdminAudit from './pages/admin/Audit'
-import AdminPolls from './pages/admin/Polls'
-import AdminWebhooks from './pages/admin/Webhooks'
-import AdminApiKeys from './pages/admin/ApiKeys'
-import AdminSchema from './pages/admin/Schema'
-import AdminOrganization from './pages/admin/Organization'
-import AdminOrganizations from './pages/admin/Organizations'
-import AdminMembers from './pages/admin/Members'
+// Admin pages (lazy-loaded to keep the public bundle smaller)
+const AdminDashboard = lazy(() => import('./pages/admin/Dashboard'))
+const AdminElections = lazy(() => import('./pages/admin/Elections'))
+const AdminUsers = lazy(() => import('./pages/admin/Users'))
+const AdminAudit = lazy(() => import('./pages/admin/Audit'))
+const AdminPolls = lazy(() => import('./pages/admin/Polls'))
+const AdminWebhooks = lazy(() => import('./pages/admin/Webhooks'))
+const AdminApiKeys = lazy(() => import('./pages/admin/ApiKeys'))
+const AdminSchema = lazy(() => import('./pages/admin/Schema'))
+const AdminOrganization = lazy(() => import('./pages/admin/Organization'))
+const AdminOrganizations = lazy(() => import('./pages/admin/Organizations'))
+const AdminMembers = lazy(() => import('./pages/admin/Members'))
 
 // Poll pages
-import PollNew from './pages/polls/PollNew'
-import PollDetail from './pages/polls/PollDetail'
+const PollNew = lazy(() => import('./pages/polls/PollNew'))
+const PollDetail = lazy(() => import('./pages/polls/PollDetail'))
 
 // Auth required wrapper
 function RequireAuth({ children }: { children: React.ReactNode }) {
@@ -97,6 +97,7 @@ function AppRoutes() {
   // Don't block rendering on auth check - render routes immediately
   // The auth state will hydrate in the background
   return (
+    <Suspense fallback={<div className="loading-screen">Loading...</div>}>
     <Routes>
         {/* Public */}
         <Route path="/" element={<PublicLayout />}>
@@ -158,6 +159,7 @@ function AppRoutes() {
         {/* 404 */}
         <Route path="*" element={<NotFound />} />
       </Routes>
+    </Suspense>
   )
 }
 
