@@ -1,0 +1,4 @@
+Canonical: https://open-ballot.onrender.com/.well-known/security.txt
+Contact: mailto:openballot@outlook.com
+Preferred-Languages: en, es
+Expires: 2027-06-27T00:00:00Z

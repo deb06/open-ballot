@@ -9,8 +9,13 @@
 
 Assert-File $PhpExe 'Run scripts\setup.ps1 first.'
 
-& "$PSScriptRoot\db-start.ps1"
+& npm run build
 if ($LASTEXITCODE -ne 0) {
+    exit 1
+}
+
+& "$PSScriptRoot\db-start.ps1"
+if ($null -ne $LASTEXITCODE -and $LASTEXITCODE -ne 0) {
     exit 1
 }
 
@@ -27,7 +32,7 @@ if (Test-TcpPort $listenHost $listenPort) {
     exit 1
 }
 
-$phpArgs = @('-S', "${listenHost}:${listenPort}", '-t', 'public', 'router.php')
+$phpArgs = @('-S', "${listenHost}:${listenPort}", '-t', 'dist', 'router.php')
 $process = Start-Process -FilePath $PhpExe `
     -ArgumentList $phpArgs `
     -WorkingDirectory $Root `

@@ -5,9 +5,9 @@ declare(strict_types=1);
 /**
  * Front controller for the PHP built-in server:
  *
- *   php -S 127.0.0.1:3000 -t public router.php
+ *   php -S 127.0.0.1:3000 -t dist router.php
  *
- * API routes are handled in PHP; everything else is served from public/.
+ * API routes are handled in PHP; everything else is served from dist/.
  */
 
 require __DIR__ . '/src/php/bootstrap.php';

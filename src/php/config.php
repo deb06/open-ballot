@@ -60,7 +60,7 @@ $dbConfig['sslmode'] = env_value('DB_SSLMODE', $dbConfig['sslmode']);
 
 return [
     'root' => $root,
-    'public_dir' => $root . DIRECTORY_SEPARATOR . 'public',
+    'public_dir' => $root . DIRECTORY_SEPARATOR . 'dist',
     'data_dir' => $dataDir,
     'app_name' => env_value('APP_NAME', 'Open Ballot'),
     'session_cookie' => 'ob_session',

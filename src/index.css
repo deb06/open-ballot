@@ -121,7 +121,7 @@
     text-decoration: none;
     transition: color 0.16s ease;
   }
-  a:hover { color: #c4bbff; }
+  a:hover { color: var(--accent-bright); }
   img, svg { display: block; max-width: 100%; }
   button, input, select, textarea { font: inherit; color: inherit; }
   ::selection {
@@ -144,7 +144,7 @@
     padding: 10px 16px;
     border-radius: 10px;
     background: var(--accent);
-    color: #0a0714;
+    color: var(--on-accent);
     font-weight: 700;
     transition: top 0.2s ease;
   }
@@ -259,7 +259,7 @@
   .form-success:empty { display: none; }
 
   .toast {
-    @apply flex gap-3 items-start px-4 py-3 border border-line-strong bg-[#131a2b] text-text shadow shadow-lg animate-[toast-in_0.25s_cubic-bezier(0.22,1,0.36,1)_both];
+    @apply flex gap-3 items-start px-4 py-3 border border-line-strong bg-[var(--surface-1)] text-text shadow shadow-lg animate-[toast-in_0.25s_cubic-bezier(0.22,1,0.36,1)_both];
     border-radius: 12px;
     font-size: 0.88rem;
   }
@@ -354,13 +354,6 @@
     border-radius: var(--radius);
     box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
     overflow: hidden;
-  }
-  .glass-otp::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: radial-gradient(ellipse 70% 40% at 50% -10%, var(--accent-soft), transparent);
-    pointer-events: none;
   }
   .otp-grid {
     display: grid;
