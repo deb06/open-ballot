@@ -11,6 +11,53 @@ interface Webhook {
   created_at: string
 }
 
+interface Delivery {
+  id: number
+  event: string
+  response_code: number | null
+  success: number | boolean
+  error: string | null
+  created_at: string
+}
+
+function WebhookDeliveries({ webhookId }: { webhookId: number }) {
+  const [deliveries, setDeliveries] = useState<Delivery[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let ignore = false
+    api.get<{ deliveries: Delivery[] }>(`/api/admin/webhooks/${webhookId}/deliveries`)
+      .then((response) => {
+        if (!ignore) setDeliveries(Array.isArray(response?.deliveries) ? response.deliveries : [])
+      })
+      .catch((caught: any) => {
+        if (!ignore) setError(caught?.message || 'Deliveries could not be loaded.')
+      })
+      .finally(() => {
+        if (!ignore) setLoading(false)
+      })
+    return () => { ignore = true }
+  }, [webhookId])
+
+  if (loading) return <p className="type-meta text-text-secondary mt-2 mb-0">Loading deliveries…</p>
+  if (error) return <p role="alert" className="type-meta text-[var(--danger)] mt-2 mb-0">{error}</p>
+  if (deliveries.length === 0) return <p className="type-meta text-text-muted mt-2 mb-0">No deliveries recorded yet.</p>
+  return (
+    <div className="mt-2 space-y-2">
+      {deliveries.map((delivery) => (
+        <div key={delivery.id} className="rounded border border-[var(--line)] bg-[var(--panel-strong)] p-2 text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-text">{delivery.event}</span>
+            <span className={`status-tag ${delivery.success ? 'status-tag-open' : 'status-tag-closed'}`}>{delivery.success ? 'Success' : 'Failed'}{delivery.response_code ? ` · ${delivery.response_code}` : ''}</span>
+          </div>
+          <p className="type-meta text-text-muted mt-1 mb-0">{delivery.created_at}{delivery.error ? ` · ${delivery.error}` : ''}</p>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 export default function AdminWebhooks() {
   const [webhooks, setWebhooks] = useState<Webhook[]>([])
   const [url, setUrl] = useState('')
@@ -86,6 +133,10 @@ export default function AdminWebhooks() {
               <div className="min-w-0">
                 <h2 className="type-h3 text-text mb-1 break-all">{webhook.url}</h2>
                 <p className="type-meta text-text-secondary mb-0">{webhook.events} · {webhook.active ? 'Active' : 'Inactive'}{webhook.last_sent_at ? ` · last sent ${webhook.last_sent_at}` : ''}</p>
+                <details className="mt-2">
+                  <summary className="type-meta text-text-muted cursor-pointer">Delivery history</summary>
+                  <WebhookDeliveries webhookId={webhook.id} />
+                </details>
               </div>
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => void removeWebhook(webhook.id)}>Delete</button>
             </article>

@@ -11,6 +11,8 @@ interface AdminElection {
   description: string | null
   status: string
   resultsVisibility: string
+  ballotType: string
+  maxChoices: number
   opensAt: string | null
   closesAt: string | null
   candidateCount: number
@@ -23,6 +25,62 @@ interface Candidate {
   name: string
   party: string
   bio: string | null
+}
+
+function toDateTimeLocal(value: string | null): string {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  const offset = date.getTimezoneOffset()
+  return new Date(date.getTime() - offset * 60000).toISOString().slice(0, 16)
+}
+
+function ElectionEditor({ election, onSaved }: { election: AdminElection; onSaved: () => void }) {
+  const [title, setTitle] = useState(election.title)
+  const [description, setDescription] = useState(election.description || '')
+  const [opensAt, setOpensAt] = useState(toDateTimeLocal(election.opensAt))
+  const [closesAt, setClosesAt] = useState(toDateTimeLocal(election.closesAt))
+  const [resultsVisibility, setResultsVisibility] = useState(election.resultsVisibility)
+  const [ballotType, setBallotType] = useState(election.ballotType || 'single')
+  const [maxChoices, setMaxChoices] = useState(election.maxChoices || 1)
+  const [saving, setSaving] = useState(false)
+
+  const save = async (event: React.FormEvent) => {
+    event.preventDefault()
+    setSaving(true)
+    try {
+      await api.patch(`/api/admin/elections/${election.id}`, {
+        title,
+        description,
+        opensAt: opensAt ? new Date(opensAt).toISOString() : null,
+        closesAt: closesAt ? new Date(closesAt).toISOString() : null,
+        resultsVisibility,
+        ballotType,
+        maxChoices,
+      })
+      toast('Election updated.', 'success')
+      onSaved()
+    } catch (caught: any) {
+      toast(caught?.message || 'Could not update election.', 'error')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <form onSubmit={save} className="mt-3 space-y-3 rounded border border-[var(--line)] bg-[var(--panel-strong)] p-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div className="field"><label htmlFor={`edit-title-${election.id}`}>Title</label><input id={`edit-title-${election.id}`} className="input" value={title} onChange={(event) => setTitle(event.target.value)} required minLength={3} maxLength={120} /></div>
+        <div className="field"><label htmlFor={`edit-visibility-${election.id}`}>Results visibility</label><select id={`edit-visibility-${election.id}`} className="select" value={resultsVisibility} onChange={(event) => setResultsVisibility(event.target.value)}><option value="after_close">After close</option><option value="after_vote">After voting</option><option value="always">Always visible</option><option value="hidden">Hidden</option></select></div>
+        <div className="field md:col-span-2"><label htmlFor={`edit-description-${election.id}`}>Description</label><textarea id={`edit-description-${election.id}`} className="textarea" value={description} onChange={(event) => setDescription(event.target.value)} maxLength={2000} rows={2} /></div>
+        <div className="field"><label htmlFor={`edit-opens-${election.id}`}>Opens</label><input id={`edit-opens-${election.id}`} type="datetime-local" className="input" value={opensAt} onChange={(event) => setOpensAt(event.target.value)} /></div>
+        <div className="field"><label htmlFor={`edit-closes-${election.id}`}>Closes</label><input id={`edit-closes-${election.id}`} type="datetime-local" className="input" value={closesAt} onChange={(event) => setClosesAt(event.target.value)} /></div>
+        <div className="field"><label htmlFor={`edit-type-${election.id}`}>Ballot type</label><select id={`edit-type-${election.id}`} className="select" value={ballotType} onChange={(event) => setBallotType(event.target.value)}><option value="single">Single choice</option><option value="ranked">Ranked choice</option></select></div>
+        <div className="field"><label htmlFor={`edit-max-${election.id}`}>Max choices</label><input id={`edit-max-${election.id}`} type="number" className="input" min={1} max={20} value={maxChoices} onChange={(event) => setMaxChoices(Math.max(1, Number(event.target.value) || 1))} /></div>
+      </div>
+      <button type="submit" className="btn btn-outline btn-sm" disabled={saving}>{saving ? 'Saving…' : 'Save changes'}</button>
+    </form>
+  )
 }
 
 function CandidateManager({ electionId, disabled }: { electionId: number; disabled: boolean }) {
@@ -239,6 +297,11 @@ export default function AdminElections() {
                     ))}
                   </ul>
                 </section>
+
+                <details>
+                  <summary className="type-meta text-text-muted cursor-pointer">Edit election</summary>
+                  <ElectionEditor election={election} onSaved={() => setRetryKey((current) => current + 1)} />
+                </details>
 
                 <details>
                   <summary className="type-meta text-text-muted cursor-pointer">Manage candidates</summary>

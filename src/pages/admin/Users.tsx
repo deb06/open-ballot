@@ -24,6 +24,9 @@ export default function AdminUsers() {
   const [password, setPassword] = useState('')
   const [role, setRole] = useState('voter')
   const [creating, setCreating] = useState(false)
+  const [csv, setCsv] = useState('')
+  const [importing, setImporting] = useState(false)
+  const [importResult, setImportResult] = useState('')
 
   const load = async (search = query) => {
     setLoading(true)
@@ -52,6 +55,23 @@ export default function AdminUsers() {
       toast(caught?.message || 'Could not create user.', 'error')
     } finally {
       setCreating(false)
+    }
+  }
+
+  const importUsers = async (event: React.FormEvent) => {
+    event.preventDefault()
+    setImporting(true)
+    setImportResult('')
+    try {
+      const response = await api.post<{ created: number; skipped: number }>('/api/admin/users/import', { csv })
+      setImportResult(`Created ${response.created} users, skipped ${response.skipped}.`)
+      setCsv('')
+      toast('User import complete.', 'success')
+      await load()
+    } catch (caught: any) {
+      toast(caught?.message || 'Could not import users.', 'error')
+    } finally {
+      setImporting(false)
     }
   }
 
@@ -89,6 +109,14 @@ export default function AdminUsers() {
           <div className="field"><label htmlFor="user-role">Role</label><select id="user-role" className="select" value={role} onChange={(event) => setRole(event.target.value)}>{roles.map((item) => <option key={item} value={item}>{item}</option>)}</select></div>
         </div>
         <button type="submit" className="btn btn-primary btn-sm" disabled={creating}>{creating ? 'Creating…' : 'Create user'}</button>
+      </form>
+
+      <form onSubmit={importUsers} className="surface-quiet mb-8 space-y-4">
+        <h2 className="type-h3 text-text mb-0">Import users from CSV</h2>
+        <p className="type-meta text-text-muted mb-0">One user per line: <code>name,email,password</code>. Password is optional.</p>
+        <div className="field"><label htmlFor="user-csv">CSV content</label><textarea id="user-csv" className="textarea font-mono" value={csv} onChange={(event) => setCsv(event.target.value)} rows={4} placeholder="Alex Rivera,alex@example.test,StrongPass#2026" required /></div>
+        <button type="submit" className="btn btn-outline btn-sm" disabled={importing}>{importing ? 'Importing…' : 'Import users'}</button>
+        {importResult && <div role="status" className="form-success">{importResult}</div>}
       </form>
 
       {loading ? <div className="surface-secondary type-card text-text-secondary">Loading users…</div> : error ? <div role="alert" className="form-error">{error}</div> : users.length === 0 ? <div className="surface-secondary type-card text-text-secondary">No users found.</div> : (
