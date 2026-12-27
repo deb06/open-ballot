@@ -1300,6 +1300,9 @@ function api_routes(): array
                     if ($row === null) {
                         fail(404, 'That election could not be found.', 'not_found');
                     }
+                    if (!can_vote_in_election($row, $ctx['user'])) {
+                        fail(403, 'You are not eligible to vote in this election.', 'not_eligible');
+                    }
 
                     $status = effective_status($row);
                     if ($status === 'scheduled') {

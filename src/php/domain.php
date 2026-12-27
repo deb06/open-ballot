@@ -578,6 +578,35 @@ function viewer_scope(?array $user): int
     return -1;
 }
 
+/**
+ * Eligibility for casting a ballot. Organization elections are limited to
+ * active members with a voter or organization-admin role; observers and
+ * platform admins without organization membership cannot vote in them.
+ */
+function can_vote_in_election(array $election, ?array $user): bool
+{
+    if ($user === null) {
+        return false;
+    }
+
+    $role = (string) ($user['role'] ?? '');
+    if (!in_array($role, ['admin', 'voter', 'org_admin'], true)) {
+        return false;
+    }
+
+    $organizationId = $election['organization_id'] ?? $election['organizationId'] ?? null;
+    if ($organizationId === null || $organizationId === '') {
+        return true;
+    }
+
+    if (!in_array($role, ['voter', 'org_admin'], true)) {
+        return false;
+    }
+
+    $memberOrganizationId = user_organization_id($user);
+    return $memberOrganizationId !== null && $memberOrganizationId === (int) $organizationId;
+}
+
 function can_manage_election(array $election, ?array $user): bool
 {
     $scope = org_scope($user);

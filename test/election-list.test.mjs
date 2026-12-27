@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
+  canUserVoteInElection,
   filterAndSortElections,
   formatElectionDate,
   getTurnoutPercent,
+  hydrateElectionDetail,
   getTurnoutRatio,
   normalizeElectionList,
 } from '../src/lib/election-list.mjs'
@@ -59,6 +61,7 @@ test('malformed election records are dropped and missing fields receive safe def
     { id: 'not-an-id', title: 'Broken', status: 'open' },
     { id: 8, title: 'Unknown state', status: 'pending' },
     { id: 9, title: 'Valid election', status: 'open', candidateCount: 2.8, totalVotes: -1, registeredVoters: '7.9' },
+    { id: 10, title: 'Invalid organization', status: 'open', organizationId: 'invalid' },
     { id: 9, title: 'Duplicate election', status: 'closed' },
   ])
 
@@ -69,6 +72,7 @@ test('malformed election records are dropped and missing fields receive safe def
   assert.equal(normalized[0].candidateCount, 2)
   assert.equal(normalized[0].totalVotes, 0)
   assert.equal(normalized[0].registeredVoters, 7)
+  assert.deepEqual(normalizeElectionList([{ id: 10, title: 'Organization election', status: 'open', organizationId: '42' }])[0].organizationId, 42)
 })
 
 test('turnout sorting preserves ratio precision when displayed percentages round equally', () => {
@@ -78,4 +82,32 @@ test('turnout sorting preserves ratio precision when displayed percentages round
   assert.equal(getTurnoutPercent(lower), getTurnoutPercent(higher))
   assert.ok(getTurnoutRatio(higher) > getTurnoutRatio(lower))
   assert.deepEqual(filterAndSortElections([lower, higher], 'all', 'turnout').map((item) => item.id), [12, 11])
+})
+
+test('election detail attaches top-level API candidates and drops malformed entries', () => {
+  const detail = hydrateElectionDetail({
+    election: { id: 33, title: 'Detail response' },
+    candidates: [
+      { id: '4', name: 'Candidate Four', party: null, bio: 'Bio' },
+      null,
+      { id: 'invalid', name: 'Broken candidate' },
+    ],
+  })
+
+  assert.deepEqual(detail.candidates, [{ id: 4, name: 'Candidate Four', party: '', bio: 'Bio' }])
+  assert.equal(hydrateElectionDetail({ election: { id: 33 }, candidates: null }), null)
+})
+
+test('organization ballot actions require a matching member role', () => {
+  const publicElection = { organizationId: null }
+  const organizationElection = { organizationId: 42 }
+
+  assert.equal(canUserVoteInElection(publicElection, { role: 'voter' }), true)
+  assert.equal(canUserVoteInElection(publicElection, { role: 'observer' }), false)
+  assert.equal(canUserVoteInElection(organizationElection, { role: 'voter', organizationId: 42 }), true)
+  assert.equal(canUserVoteInElection(organizationElection, { role: 'org_admin', organizationId: 42 }), true)
+  assert.equal(canUserVoteInElection(organizationElection, { role: 'observer', organizationId: 42 }), false)
+  assert.equal(canUserVoteInElection(organizationElection, { role: 'voter', organizationId: 7 }), false)
+  assert.equal(canUserVoteInElection(organizationElection, { role: 'admin', organizationId: null }), false)
+  assert.equal(canUserVoteInElection(organizationElection, null), false)
 })

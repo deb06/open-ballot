@@ -2,7 +2,8 @@ import React, { useState, useEffect } from 'react'
 import { api } from '../lib/api'
 import { toast } from '../lib/toast'
 import { useAuth } from '../lib/auth'
-import { useParams, useNavigate } from 'react-router-dom'
+import { Link, useParams, useNavigate } from 'react-router-dom'
+import { canUserVoteInElection, hydrateElectionDetail } from '../lib/election-list.mjs'
 
 interface Candidate {
   id: number
@@ -20,6 +21,8 @@ interface Election {
   maxChoices: number
   ballotType: string
   kind: string
+  organizationId: number | null
+  candidateCount: number
   createdBy: number | null
   createdAt: string | null
   updatedAt: string | null
@@ -42,7 +45,9 @@ export default function ElectionDetail() {
   useEffect(() => {
     if (id) {
       api.get(`/api/elections/${id}`).then((data: any) => {
-        setElection(data.election)
+        const detail = hydrateElectionDetail(data)
+        if (!detail) throw new Error('The election details could not be read. Please try again.')
+        setElection(detail as Election)
       }).catch((err: any) => {
         toast(err.message || 'Failed to load election', 'error')
       }).finally(() => setLoading(false))
@@ -51,6 +56,7 @@ export default function ElectionDetail() {
 
   const isMulti = election?.maxChoices && election.maxChoices > 1
   const isRanked = election?.ballotType === 'ranked'
+  const canVote = canUserVoteInElection(election, user)
 
   const toggleCandidate = (id: number) => {
     setSelected(prev => {
@@ -132,7 +138,20 @@ export default function ElectionDetail() {
             </div>
           )}
 
-          {election.status === 'open' && !election.hasVoted && (
+          {election.status === 'open' && !election.hasVoted && !user && (
+            <div role="status" className="mt-6 rounded-lg bg-[var(--panel-strong)] border border-[var(--line)] p-4">
+              <p className="text-text-secondary mb-3">Sign in with an eligible voter account to cast your ballot.</p>
+              <Link to="/login" className="btn btn-outline btn-sm">Sign in</Link>
+            </div>
+          )}
+
+          {election.status === 'open' && !election.hasVoted && user && !canVote && (
+            <div role="status" className="mt-6 rounded-lg bg-[var(--panel-strong)] border border-[var(--line)] p-4">
+              <p className="text-text-secondary mb-0">You are not eligible to vote in this election. Organization elections are limited to eligible members; observer accounts cannot cast ballots.</p>
+            </div>
+          )}
+
+          {election.status === 'open' && !election.hasVoted && canVote && (
             <div className="mt-6">
               <h3 className="text-sm font-semibold text-text mb-4">Cast your ballot</h3>
               <form onSubmit={handleSubmit} className="space-y-3">

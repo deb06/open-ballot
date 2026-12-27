@@ -14,6 +14,11 @@ declare(strict_types=1);
  */
 
 $root = dirname(__DIR__);
+$testDatabase = getenv('OPEN_BALLOT_TEST_DB');
+if (!is_string($testDatabase) || preg_match('/^open_ballot_test_[a-z0-9_]{1,48}$/', $testDatabase) !== 1) {
+    fwrite(STDERR, "Set OPEN_BALLOT_TEST_DB to a disposable database name beginning with open_ballot_test_.\n");
+    exit(2);
+}
 $tempDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'openballot-test-' . bin2hex(random_bytes(6));
 if (!mkdir($tempDir, 0775, true) && !is_dir($tempDir)) {
     fwrite(STDERR, "Cannot create temporary directory: {$tempDir}\n");
@@ -21,7 +26,7 @@ if (!mkdir($tempDir, 0775, true) && !is_dir($tempDir)) {
 }
 
 putenv('DATA_DIR=' . $tempDir);
-putenv('DB_NAME=open_ballot_test');
+putenv('DB_NAME=' . $testDatabase);
 putenv('ADMIN_PASSWORD=TestAdmin#123');
 putenv('ADMIN_EMAIL=admin@openballot.local');
 putenv('CRON_SECRET=TestCron#123');
@@ -195,7 +200,7 @@ try {
 
 $env = getenv();
 $env['DATA_DIR'] = $tempDir;
-$env['DB_NAME'] = 'open_ballot_test';
+$env['DB_NAME'] = $testDatabase;
 $env['ADMIN_EMAIL'] = 'admin@openballot.local';
 $env['ADMIN_PASSWORD'] = 'TestAdmin#123';
 
@@ -206,7 +211,7 @@ $descriptors = [
 ];
 
 $process = proc_open(
-    [PHP_BINARY, '-d', 'display_errors=0', '-S', '127.0.0.1:' . $port, '-t', $root . '/public', $root . '/router.php'],
+    [PHP_BINARY, '-d', 'display_errors=0', '-S', '127.0.0.1:' . $port, '-t', $root . '/dist', $root . '/router.php'],
     $descriptors,
     $pipes,
     $root,
@@ -302,6 +307,8 @@ try {
             'name' => 'Test Voter',
             'email' => 'voter@example.test',
             'password' => 'VoterPass#12',
+            'ageConfirmed' => true,
+            'termsAccepted' => true,
         ]);
         assert_same(201, $res['status']);
         assert_same('voter', $res['data']['user']['role']);
@@ -338,6 +345,8 @@ try {
             'name' => 'Duplicate',
             'email' => 'voter@example.test',
             'password' => 'VoterPass#12',
+            'ageConfirmed' => true,
+            'termsAccepted' => true,
         ]);
         assert_same(409, $res['status']);
     });
@@ -695,6 +704,8 @@ try {
             'name' => 'Domain Member',
             'email' => 'member@' . $orgDomain,
             'password' => 'Member#2026!',
+            'ageConfirmed' => true,
+            'termsAccepted' => true,
         ]);
         assert_same(201, $res['status'], $res['text']);
         assert_same($orgId, (int) $res['data']['user']['organizationId']);
@@ -712,6 +723,30 @@ try {
         assert_true(in_array($created['data']['election']['id'], $ids, true), 'New org election missing from scoped list.');
         $denied = $orgAdmin->request('GET', '/api/admin/api-keys');
         assert_same(403, $denied['status'], 'Org admins must not access platform settings.');
+    });
+
+    step('restricts organization ballots to eligible members', static function () use ($orgAdmin, $voter, $orgId): void {
+        $created = $orgAdmin->request('POST', '/api/admin/elections', [
+            'title' => 'Eligibility election ' . $orgId,
+            'description' => 'Organization members only',
+        ]);
+        assert_same(201, $created['status'], $created['text']);
+        $electionId = (int) $created['data']['election']['id'];
+        $candidateIds = [];
+        foreach (['Member candidate one', 'Member candidate two'] as $name) {
+            $candidate = $orgAdmin->request('POST', '/api/admin/elections/' . $electionId . '/candidates', ['name' => $name]);
+            assert_same(201, $candidate['status'], $candidate['text']);
+            $candidateIds[] = (int) $candidate['data']['candidate']['id'];
+        }
+        $opened = $orgAdmin->request('PATCH', '/api/admin/elections/' . $electionId, ['status' => 'open']);
+        assert_same(200, $opened['status'], $opened['text']);
+
+        $outsider = $voter->request('POST', '/api/elections/' . $electionId . '/vote', ['candidateId' => $candidateIds[0]]);
+        assert_same(403, $outsider['status']);
+        assert_same('not_eligible', $outsider['data']['error']['code']);
+
+        $member = $orgAdmin->request('POST', '/api/elections/' . $electionId . '/vote', ['candidateId' => $candidateIds[1]]);
+        assert_same(201, $member['status'], $member['text']);
     });
 
     step('invite-only organization joins through an invitation', static function () use ($base, $tag): void {
@@ -740,6 +775,8 @@ try {
             'name' => 'Invited Member',
             'email' => 'friend@' . $domain,
             'password' => 'Member#2026!',
+            'ageConfirmed' => true,
+            'termsAccepted' => true,
             'inviteToken' => $token,
         ]);
         assert_same(201, $res['status'], $res['text']);
@@ -885,7 +922,8 @@ try {
 
         $observer = new Client($base);
         $joined = $observer->request('POST', '/api/auth/register', [
-            'name' => 'Org Observer', 'email' => $email, 'password' => 'Observer#2026!', 'inviteToken' => $token,
+            'name' => 'Org Observer', 'email' => $email, 'password' => 'Observer#2026!',
+            'ageConfirmed' => true, 'termsAccepted' => true, 'inviteToken' => $token,
         ]);
         assert_same(201, $joined['status'], $joined['text']);
         assert_same('observer', $joined['data']['user']['role']);
@@ -961,7 +999,7 @@ try {
         assert_true(str_contains($sec['text'], 'Contact:'), 'security.txt missing Contact.');
         $map = http_request('GET', $base . '/sitemap.xml', null, []);
         assert_same(200, $map['status']);
-        assert_true(str_contains($map['text'], '/orgs'), 'sitemap missing organization directory.');
+        assert_true(str_contains($map['text'], '/organizations'), 'sitemap missing organization directory.');
     });
 
     step('email resend and phone verification work end to end', static function () use ($voter, $tempDir): void {

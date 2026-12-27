@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
 import { toast } from '../lib/toast'
 import { useAuth } from '../lib/auth'
+import { canUserVoteInElection } from '../lib/election-list.mjs'
 
 const SAMPLE_RECEIPT = {
   receipt: 'OB-7F3A-9C2E-1B8D',
@@ -81,12 +82,13 @@ export default function Home() {
 
   return (
     <div className="space-y-0">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.2fr)_minmax(18rem,0.8fr)] gap-8 max-w-7xl mx-auto px-4 items-center">
       {/* Hero */}
-      <section className="hero relative overflow-hidden">
-        <div className="relative z-10 max-w-5xl mx-auto px-4 lg:px-0 py-12 lg:py-24">
+      <section className="hero relative overflow-hidden grid-cols-1 min-w-0">
+        <div className="relative z-10 w-full min-w-0 py-12 lg:py-24">
           <div className="space-y-8">
             <p className="eyebrow">Secure · anonymous · receipt-verified</p>
-            <h1 className="text-[clamp(2.4rem,5vw,3.9rem)] font-semibold leading-[1.04] tracking-[-0.035em] text-text">
+            <h1 className="font-display text-[clamp(2.4rem,5vw,3.9rem)] font-semibold leading-[1.04] tracking-[-0.035em] text-text">
               Your voice, <span className="font-normal italic text-accent">counted.</span>
             </h1>
             <p className="text-text-secondary text-lg leading-[1.6]">
@@ -147,7 +149,7 @@ export default function Home() {
       </section>
 
       {isOrgAdminUser ? (
-        <section className="relative w-full max-w-[520px] mx-auto px-4 lg:px-0 py-8">
+        <section className="relative w-full max-w-none mx-auto px-0 py-4 lg:py-8">
           <div className="relative rounded-lg bg-[var(--panel)] border border-[var(--line)] p-[clamp(18px,2.4vw,24px)] shadow-[var(--shadow-sm)]">
             <div className="flex items-center justify-between gap-3 mb-5">
               <p className="text-[0.78rem] text-text-muted tracking-[0.06em] uppercase mb-0">Platform activity</p>
@@ -188,7 +190,7 @@ export default function Home() {
           </div>
         </section>
       ) : (
-        <section className="relative w-full max-w-[520px] mx-auto px-4 lg:px-0 py-8">
+        <section className="relative w-full max-w-none mx-auto px-0 py-4 lg:py-8">
           <div className="relative rounded-lg bg-[var(--panel)] border border-[var(--line)] p-[clamp(18px,2.4vw,24px)] shadow-[var(--shadow-sm)]">
             <div className="text-text-secondary text-[0.8rem] tracking-[0.08em] uppercase border-b border-[var(--line)] pb-3 mb-[10px] flex items-center gap-2">
               <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d="M12 2v2" /><path d="M12 20v2" /><path d="M4 9.5L9 4l5 5M5 20h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2-2v12a2 2 0 0 0 2 2z" /></svg>
@@ -224,6 +226,7 @@ export default function Home() {
           </div>
         </section>
       )}
+      </div>
 
       {isOrgAdminUser && (
         <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 py-6 lg:py-12 px-4 lg:px-0 animate-[page-enter_0.45s_cubic-bezier(0.22,1,0.36,1)_both]">
@@ -303,7 +306,7 @@ export default function Home() {
                 </div>
                 <div className="flex items-center justify-between gap-[12px] mt-auto pt-[14px] border-t border-[var(--line)]">
                   <span className="text-[0.8rem] text-text-secondary">{election.status === 'closed' ? 'View final outcome' : 'Open ballot'}</span>
-                  <Link to={`/election/${election.id}`} className="btn btn-sm btn-outline">{election.status === 'closed' ? 'View results' : election.hasVoted ? 'Your ballot' : 'Vote now'}</Link>
+                  <Link to={`/election/${election.id}`} className="btn btn-sm btn-outline">{election.status === 'closed' ? 'View election' : election.status === 'open' && canUserVoteInElection(election, user) ? election.hasVoted ? 'Your ballot' : 'Vote now' : 'View election'}</Link>
                 </div>
               </div>
             ))}

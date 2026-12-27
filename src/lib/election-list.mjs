@@ -33,7 +33,11 @@ export function normalizeElectionList(value) {
 
     const id = Number(candidate.id)
     const title = typeof candidate.title === 'string' ? candidate.title.trim() : ''
+    const organizationId = candidate.organizationId === null || candidate.organizationId === undefined
+      ? null
+      : Number(candidate.organizationId)
     if (!Number.isSafeInteger(id) || id <= 0 || title === '' || !Object.hasOwn(STATUS_ORDER, candidate.status) || seenIds.has(id)) return []
+    if (organizationId !== null && (!Number.isSafeInteger(organizationId) || organizationId <= 0)) return []
     seenIds.add(id)
 
     return [{
@@ -43,6 +47,7 @@ export function normalizeElectionList(value) {
       description: typeof candidate.description === 'string' ? candidate.description : '',
       status: candidate.status,
       kind: candidate.kind === 'poll' ? 'poll' : 'election',
+      organizationId,
       opensAt: typeof candidate.opensAt === 'string' ? candidate.opensAt : null,
       closesAt: typeof candidate.closesAt === 'string' ? candidate.closesAt : null,
       createdAt: typeof candidate.createdAt === 'string' ? candidate.createdAt : null,
@@ -71,6 +76,42 @@ export function formatElectionDate(value, locale) {
   const parsed = timestamp(value)
   if (parsed === null) return null
   return new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', year: 'numeric' }).format(parsed)
+}
+
+export function hydrateElectionDetail(payload) {
+  if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) return null
+  const election = payload.election
+  if (election === null || typeof election !== 'object' || Array.isArray(election) || !Array.isArray(payload.candidates)) return null
+
+  const candidates = payload.candidates.flatMap((candidate) => {
+    if (candidate === null || typeof candidate !== 'object' || Array.isArray(candidate)) return []
+    const id = Number(candidate.id)
+    const name = typeof candidate.name === 'string' ? candidate.name.trim() : ''
+    if (!Number.isSafeInteger(id) || id <= 0 || name === '') return []
+    return [{
+      id,
+      name,
+      party: typeof candidate.party === 'string' ? candidate.party : '',
+      bio: typeof candidate.bio === 'string' ? candidate.bio : null,
+    }]
+  })
+
+  return { ...election, candidates }
+}
+
+export function canUserVoteInElection(election, user) {
+  if (user === null || typeof user !== 'object') return false
+  if (!['admin', 'voter', 'org_admin'].includes(user.role)) return false
+
+  if (election?.organizationId === null || election?.organizationId === undefined) return true
+  if (!['voter', 'org_admin'].includes(user.role)) return false
+
+  const electionOrganizationId = Number(election.organizationId)
+  const userOrganizationId = Number(user.organizationId)
+  return Number.isSafeInteger(electionOrganizationId)
+    && Number.isSafeInteger(userOrganizationId)
+    && electionOrganizationId > 0
+    && electionOrganizationId === userOrganizationId
 }
 
 export function filterAndSortElections(elections, statusFilter = 'all', sortOrder = 'closing') {

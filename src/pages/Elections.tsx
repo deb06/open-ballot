@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
-import { filterAndSortElections, formatElectionDate, getTurnoutPercent, normalizeElectionList } from '../lib/election-list.mjs'
+import { canUserVoteInElection, filterAndSortElections, formatElectionDate, getTurnoutPercent, normalizeElectionList } from '../lib/election-list.mjs'
 
 type ElectionStatus = 'open' | 'scheduled' | 'closed'
 type StatusFilter = 'all' | ElectionStatus
@@ -14,6 +14,7 @@ interface Election {
   description: string | null
   status: ElectionStatus
   kind: string
+  organizationId: number | null
   resultsVisibility: string
   opensAt: string | null
   closesAt: string | null
@@ -159,7 +160,7 @@ export default function Elections() {
             const relevantDate = election.status === 'scheduled' ? election.opensAt : election.closesAt
             const dateLabel = election.status === 'scheduled' ? 'Opens' : election.status === 'closed' ? 'Closed' : 'Closes'
             const formattedDate = formatElectionDate(relevantDate)
-            const actionLabel = election.status === 'open' && user && !election.hasVoted
+            const actionLabel = election.status === 'open' && canUserVoteInElection(election, user) && !election.hasVoted
               ? 'Vote now'
               : 'View election'
 
