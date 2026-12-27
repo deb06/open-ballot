@@ -15,7 +15,7 @@ export default function NotFound() {
         That page does not exist. It may have been moved, or the link may be incomplete.
       </p>
       <div className="empty-actions">
-        <Link to="/" className="btn btn-primary">Back to elections</Link>
+        <Link to="/elections" className="btn btn-primary">Back to elections</Link>
       </div>
     </div>
   )

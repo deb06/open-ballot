@@ -3,7 +3,7 @@ import { api } from '../lib/api'
 import { toast } from '../lib/toast'
 import { useAuth } from '../lib/auth'
 import { Link, useParams } from 'react-router-dom'
-import { canUserVoteInElection, hydrateElectionDetail } from '../lib/election-list.mjs'
+import { canUserVoteInElection, formatElectionDate, hydrateElectionDetail } from '../lib/election-list.mjs'
 import { addRanking, moveRanking, removeRanking } from '../lib/ranking.mjs'
 
 interface Candidate {
@@ -32,6 +32,15 @@ interface Election {
   registeredVoters: number
   hasVoted: boolean
   resultsVisible: boolean
+  results?: {
+    candidates: { id: number; name: string; party: string; votes: number; share: number }[]
+    totalVotes: number
+  }
+}
+
+interface IrvRound {
+  counts: { id: number; name: string; votes: number }[]
+  total: number
 }
 
 export default function ElectionDetail() {
@@ -41,19 +50,31 @@ export default function ElectionDetail() {
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const [ranking, setRanking] = useState<number[]>([])
   const [receipt, setReceipt] = useState('')
-  const [loading, setLoading] = useState(true)
+  const [irv, setIrv] = useState<{ rounds: IrvRound[]; winner: string | null } | null>(null)
+  const [loadError, setLoadError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
   useEffect(() => {
-    if (id) {
-      api.get(`/api/elections/${id}`).then((data: any) => {
-        const detail = hydrateElectionDetail(data)
-        if (!detail) throw new Error('The election details could not be read. Please try again.')
-        setElection(detail as Election)
-      }).catch((err: any) => {
+    if (!id) return
+    let ignore = false
+    setLoadError('')
+    setIrv(null)
+    api.get(`/api/elections/${id}`).then((data: any) => {
+      const detail = hydrateElectionDetail(data)
+      if (!detail) throw new Error('The election details could not be read. Please try again.')
+      if (!ignore) setElection(detail as Election)
+      if (detail.ballotType === 'ranked' && detail.resultsVisible) {
+        api.get(`/api/elections/${id}/irv`).then((result) => {
+          if (!ignore) setIrv(result)
+        }).catch(() => {})
+      }
+    }).catch((err: any) => {
+      if (!ignore) {
+        setLoadError(err.message || 'Failed to load election')
         toast(err.message || 'Failed to load election', 'error')
-      }).finally(() => setLoading(false))
-    }
+      }
+    })
+    return () => { ignore = true }
   }, [id])
 
   const isMulti = election?.maxChoices && election.maxChoices > 1
@@ -110,8 +131,16 @@ export default function ElectionDetail() {
   if (!election) {
     return (
       <div className="max-w-lg mx-auto py-8">
-        <div className="rounded-lg bg-[var(--panel)] border border-[var(--line)] p-6">
-          <p className="text-text-secondary">Loading election…</p>
+        <div className="surface-quiet">
+          {loadError ? (
+            <>
+              <h1 className="type-h3 text-text mb-2">Election could not be loaded</h1>
+              <p className="type-card text-text-secondary">{loadError}</p>
+              <Link to="/elections" className="btn btn-outline btn-sm">Browse elections</Link>
+            </>
+          ) : (
+            <p className="text-text-secondary mb-0">Loading election…</p>
+          )}
         </div>
       </div>
     )
@@ -138,7 +167,7 @@ export default function ElectionDetail() {
 
           {election.status === 'scheduled' && (
             <div className="rounded-lg bg-[var(--panel-strong)] border border-[var(--line)] p-4">
-              <p className="text-text-secondary">Voting has not opened yet. It opens on {new Date(election.opensAt!).toLocaleDateString()}.</p>
+              <p className="text-text-secondary">Voting has not opened yet. It opens on {formatElectionDate(election.opensAt) || 'a date to be announced'}.</p>
             </div>
           )}
 
@@ -147,6 +176,44 @@ export default function ElectionDetail() {
               <p className="text-text-secondary">Voting is closed for this election.</p>
             </div>
           )}
+
+          {election.resultsVisible && election.results?.candidates?.length ? (
+            <section aria-label="Election results" className="mt-6 border-t border-[var(--line)] pt-6">
+              <h2 className="type-h3 text-text mb-4">Results</h2>
+              <div className="space-y-4">
+                {election.results.candidates.map((candidate) => (
+                  <div key={candidate.id}>
+                    <div className="flex items-center justify-between gap-3 mb-1">
+                      <span className="text-text">{candidate.name}</span>
+                      <span className="figure type-meta text-text-secondary">{candidate.votes} · {candidate.share}%</span>
+                    </div>
+                    <div className="progress-track"><div className="progress-fill" style={{ width: `${Math.max(0, Math.min(100, candidate.share))}%` }} /></div>
+                  </div>
+                ))}
+              </div>
+              {irv?.rounds?.length ? (
+                <div className="mt-6">
+                  <h3 className="type-h3 text-text mb-3">Ranked-choice rounds</h3>
+                  <div className="space-y-3">
+                    {irv.rounds.map((round, index) => (
+                      <div key={index} className="rounded border border-[var(--line)] p-3">
+                        <p className="type-meta text-text-muted mb-2">Round {index + 1} · {round.total} active ballots</p>
+                        <div className="space-y-1">
+                          {round.counts.map((count) => (
+                            <div key={count.id} className="flex items-center justify-between gap-3 text-sm">
+                              <span className="text-text-secondary">{count.name}</span>
+                              <span className="figure text-text">{count.votes}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  {irv.winner && <p className="type-card text-text mt-3 mb-0">Winner: <strong>{irv.winner}</strong></p>}
+                </div>
+              ) : null}
+            </section>
+          ) : null}
 
           {receipt && (
             <section className="surface-primary receipt-confirm mt-6" aria-live="polite">
