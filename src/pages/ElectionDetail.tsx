@@ -4,6 +4,7 @@ import { toast } from '../lib/toast'
 import { useAuth } from '../lib/auth'
 import { Link, useParams, useNavigate } from 'react-router-dom'
 import { canUserVoteInElection, hydrateElectionDetail } from '../lib/election-list.mjs'
+import { addRanking, moveRanking, removeRanking } from '../lib/ranking.mjs'
 
 interface Candidate {
   id: number
@@ -39,6 +40,7 @@ export default function ElectionDetail() {
   const navigate = useNavigate()
   const [election, setElection] = useState<Election | null>(null)
   const [selected, setSelected] = useState<Set<number>>(new Set())
+  const [ranking, setRanking] = useState<number[]>([])
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
 
@@ -73,21 +75,28 @@ export default function ElectionDetail() {
     })
   }
 
+  const addCandidateToRanking = (candidateId: number) => {
+    setRanking((current) => addRanking(current, candidateId))
+  }
+
+  const removeCandidateFromRanking = (candidateId: number) => {
+    setRanking((current) => removeRanking(current, candidateId))
+  }
+
+  const moveCandidateInRanking = (candidateId: number, direction: -1 | 1) => {
+    setRanking((current) => moveRanking(current, candidateId, direction))
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!selected.size) {
-      toast('Please select at least one candidate', 'error')
+    const ordered = isRanked ? ranking : Array.from(selected)
+    if (!ordered.length) {
+      toast(isRanked ? 'Rank at least one candidate' : 'Please select at least one candidate', 'error')
       return
     }
     setSubmitting(true)
     try {
-      if (isRanked) {
-        // For ranked ballots, send ordered list
-        const ordered = Array.from(selected)
-        await api.post(`/api/elections/${id}/vote`, { candidateIds: ordered })
-      } else {
-        await api.post(`/api/elections/${id}/vote`, { candidateIds: Array.from(selected) })
-      }
+      await api.post(`/api/elections/${id}/vote`, { candidateIds: ordered })
       toast('Ballot cast successfully!', 'success')
       navigate(`/election/${id}`)
     } catch (err: any) {
@@ -153,31 +162,79 @@ export default function ElectionDetail() {
 
           {election.status === 'open' && !election.hasVoted && canVote && (
             <div className="mt-6">
-              <h3 className="text-sm font-semibold text-text mb-4">Cast your ballot</h3>
+              <div className="mb-5 rounded-lg border border-[var(--line)] bg-[var(--panel-strong)] p-4">
+                <h3 className="text-sm font-semibold text-text mb-1">Before you vote</h3>
+                <p className="text-sm text-text-secondary mb-0">
+                  Your vote is secret: your identity is recorded separately from your choices. Keep your receipt code after voting so you can verify your ballot later.
+                </p>
+              </div>
+              <h3 className="text-sm font-semibold text-text mb-4">{isRanked ? 'Rank your choices' : 'Cast your ballot'}</h3>
               <form onSubmit={handleSubmit} className="space-y-3">
-                {election.candidates.map((candidate) => (
-                  <div key={candidate.id} className="rounded border border-[var(--line)] p-3 hover:bg-[var(--panel-strong)] cursor-pointer transition-all group" onClick={() => toggleCandidate(candidate.id)}>
-                    <div className="flex items-center gap-3">
+                {isRanked ? (
+                  <>
+                    <p className="text-sm text-text-secondary mb-2">
+                      Use Rank to add a candidate, then move them up or down. Your first choice is rank 1.
+                    </p>
+                    <div className="space-y-3">
+                      {election.candidates.map((candidate) => {
+                        const rankIndex = ranking.indexOf(candidate.id)
+                        const ranked = rankIndex >= 0
+                        return (
+                          <div key={candidate.id} className="rounded border border-[var(--line)] p-3">
+                            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+                              <div className="flex items-start gap-3 min-w-0">
+                                <span aria-hidden="true" className={`flex h-7 w-7 flex-none items-center justify-center rounded-full border text-xs font-bold ${ranked ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-bright)]' : 'border-[var(--line-strong)] text-text-muted'}`}>
+                                  {ranked ? rankIndex + 1 : '—'}
+                                </span>
+                                <div className="min-w-0">
+                                  <div className="font-semibold text-text">{candidate.name}</div>
+                                  {candidate.party && <span className="text-xs text-[var(--accent-bright)]">{candidate.party}</span>}
+                                  {candidate.bio && <p className="text-xs text-text-muted mt-1 mb-0">{candidate.bio}</p>}
+                                </div>
+                              </div>
+                              <div className="flex flex-wrap gap-2 sm:justify-end">
+                                {ranked ? (
+                                  <>
+                                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => moveCandidateInRanking(candidate.id, -1)} disabled={rankIndex === 0} aria-label={`Move ${candidate.name} up`}>↑</button>
+                                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => moveCandidateInRanking(candidate.id, 1)} disabled={rankIndex === ranking.length - 1} aria-label={`Move ${candidate.name} down`}>↓</button>
+                                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => removeCandidateFromRanking(candidate.id)} aria-label={`Remove ${candidate.name} from ranking`}>Remove</button>
+                                  </>
+                                ) : (
+                                  <button type="button" className="btn btn-outline btn-sm" onClick={() => addCandidateToRanking(candidate.id)} aria-label={`Rank ${candidate.name}`}>Rank</button>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        )
+                      })}
+                    </div>
+                    <p role="status" className="text-xs text-text-muted mb-0">
+                      {ranking.length ? `${ranking.length} candidate${ranking.length === 1 ? '' : 's'} ranked` : 'No candidates ranked yet.'}
+                    </p>
+                  </>
+                ) : (
+                  election.candidates.map((candidate) => (
+                    <label key={candidate.id} className="flex items-start gap-3 rounded border border-[var(--line)] p-3 hover:bg-[var(--panel-strong)] cursor-pointer transition-all">
                       <input
                         type={isMulti ? 'checkbox' : 'radio'}
                         name="candidate"
                         value={candidate.id.toString()}
                         checked={selected.has(candidate.id)}
                         onChange={() => toggleCandidate(candidate.id)}
-                        className="rounded border-[var(--line-strong)] text-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)]"
+                        className="mt-1 rounded border-[var(--line-strong)] text-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)]"
                       />
-                      <div>
-                        <div className="font-semibold text-text">{candidate.name}</div>
-                        {candidate.party && <span className="text-xs text-[var(--accent-bright)]">{candidate.party}</span>}
-                        {candidate.bio && <p className="text-xs text-text-muted mt-1">{candidate.bio}</p>}
-                      </div>
-                    </div>
-                  </div>
-                ))}
+                      <span className="min-w-0">
+                        <span className="block font-semibold text-text">{candidate.name}</span>
+                        {candidate.party && <span className="block text-xs text-[var(--accent-bright)]">{candidate.party}</span>}
+                        {candidate.bio && <span className="block text-xs text-text-muted mt-1">{candidate.bio}</span>}
+                      </span>
+                    </label>
+                  ))
+                )}
                 <button
                   type="submit"
                   className="w-full btn btn-primary disabled:opacity-50 disabled:cursor-not-allowed"
-                  disabled={!selected.size || submitting}
+                  disabled={(isRanked ? ranking.length === 0 : selected.size === 0) || submitting}
                 >
                   {submitting ? 'Casting ballot…' : 'Cast ballot'}
                 </button>

@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test:frontend": "npm run build && node --test test/frontend-build.test.mjs",
+    "test:frontend": "npm run build && node --test test/frontend-build.test.mjs test/election-list.test.mjs test/audit-timeline.test.mjs test/ranking.test.mjs",
     "preview": "vite preview",
     "setup": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup.ps1",
     "start": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start.ps1",
