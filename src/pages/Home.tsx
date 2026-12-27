@@ -4,6 +4,7 @@ import { api } from '../lib/api'
 import { toast } from '../lib/toast'
 import { useAuth } from '../lib/auth'
 import { canUserVoteInElection, formatElectionDate, getTurnoutPercent } from '../lib/election-list.mjs'
+import { describeAuditAction, formatAuditTime, shortAuditHash } from '../lib/audit-timeline.mjs'
 
 const SAMPLE_RECEIPT = {
   receipt: 'OB-7F3A-9C2E-1B8D',
@@ -45,6 +46,14 @@ interface Stats {
   registeredVoters: number
 }
 
+interface AuditEntry {
+  id: number
+  createdAt: string
+  actor: string
+  action: string
+  hash: string
+}
+
 function formatNumber(value: number): string {
   return new Intl.NumberFormat().format(Number.isFinite(value) && value >= 0 ? value : 0)
 }
@@ -64,20 +73,23 @@ function statusLabel(status: string): string {
 export default function Home() {
   const [stats, setStats] = useState<Stats | null>(null)
   const [elections, setElections] = useState<Election[]>([])
+  const [auditEntries, setAuditEntries] = useState<AuditEntry[]>([])
   const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState<'all' | 'open' | 'closed'>('all')
-  const { user, isOrgAdmin } = useAuth()
-  const isOrgAdminUser = isOrgAdmin()
+  const { user, isAdmin, isOrgAdmin } = useAuth()
+  const isOrgAdminUser = isAdmin() || isOrgAdmin()
 
   useEffect(() => {
     const load = async () => {
       try {
-        const [sRes, eRes] = await Promise.all([
+        const [sRes, eRes, aRes] = await Promise.all([
           api.get<Stats>('/api/stats'),
           api.get<{ elections: Election[] }>('/api/elections'),
+          api.get<{ entries: AuditEntry[] }>('/api/audit/chain?limit=3').catch(() => null),
         ])
         setStats(sRes)
         setElections(Array.isArray(eRes.elections) ? eRes.elections : [])
+        setAuditEntries(Array.isArray(aRes?.entries) ? aRes.entries : [])
       } catch (err: any) {
         toast(err.message || 'Failed to load data', 'error')
       } finally {
@@ -218,6 +230,24 @@ export default function Home() {
       </div>
 
       {!isOrgAdminUser && (
+        <section aria-label="Platform statistics" className="max-w-7xl mx-auto px-4 pt-6">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            {[
+              { label: 'Open elections', value: stats?.openElections ?? 0 },
+              { label: 'Ballots recorded', value: stats?.ballotsCast ?? 0 },
+              { label: 'Registered voters', value: stats?.registeredVoters ?? 0 },
+              { label: 'Completed elections', value: stats?.completedElections ?? 0 },
+            ].map((tile) => (
+              <div key={tile.label} className="surface-secondary">
+                <span className="figure text-[clamp(1.4rem,3vw,1.9rem)] font-bold leading-[1.1] tracking-[-0.03em] text-text">{formatNumber(tile.value)}</span>
+                <p className="type-meta text-text-secondary mt-1 mb-0">{tile.label}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {!isOrgAdminUser && (
         <section className="max-w-7xl mx-auto px-4 py-10 lg:py-14">
           <div className="flex items-end justify-between gap-4 flex-wrap mb-5">
             <div>
@@ -257,6 +287,113 @@ export default function Home() {
             </div>
           )}
         </section>
+      )}
+
+      {!isOrgAdminUser && (
+        <>
+          <section className="max-w-7xl mx-auto px-4 py-10 lg:py-14">
+            <div className="mb-6">
+              <h2 className="type-h2 text-text mb-1">How verification works</h2>
+              <p className="type-card text-text-secondary mb-0">A receipt proves inclusion without revealing your choice.</p>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+              {[
+                { title: 'Cast a ballot', text: 'Your identity is recorded separately from what you chose.' },
+                { title: 'Keep your receipt', text: 'The receipt code is your proof that the ballot was recorded.' },
+                { title: 'Check the proof', text: 'Verify the receipt and inspect the public audit chain at any time.' },
+              ].map((step, index) => (
+                <div key={step.title} className="surface-secondary">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent)] text-xs font-bold border border-[var(--accent)] mb-4">{index + 1}</span>
+                  <h3 className="type-h3 text-text mb-2">{step.title}</h3>
+                  <p className="type-card text-text-secondary mb-0">{step.text}</p>
+                </div>
+              ))}
+            </div>
+            <div className="mt-5">
+              <Link to="/verify" className="btn btn-outline btn-sm">Verify a receipt</Link>
+            </div>
+          </section>
+
+          <section className="max-w-7xl mx-auto px-4 pb-10 lg:pb-14">
+            <div className="surface-primary">
+              <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
+                <div className="max-w-2xl">
+                  <p className="eyebrow">For election administrators</p>
+                  <h2 className="type-h2 text-text mb-2">Run an election people can check.</h2>
+                  <p className="type-card text-text-secondary mb-0">
+                    Create elections, manage candidates and voters, set dates and results visibility, and review the audit trail from one workspace.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Link to="/register-organization" className="btn btn-primary btn-sm">Register organization</Link>
+                  <Link to="/admin" className="btn btn-outline btn-sm">Admin dashboard</Link>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section className="max-w-7xl mx-auto px-4 pb-10 lg:pb-14">
+            <div className="mb-6">
+              <h2 className="type-h2 text-text mb-1">Who it’s for</h2>
+              <p className="type-card text-text-secondary mb-0">One platform, three clear roles.</p>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+              {[
+                { title: 'Voters', text: 'Register, vote secretly, keep a receipt, and verify it later.' },
+                { title: 'Election administrators', text: 'Create elections, manage candidates and voters, and review audit activity.' },
+                { title: 'Observers and the public', text: 'Inspect the audit chain and verify published results.' },
+              ].map((item) => (
+                <div key={item.title} className="surface-secondary">
+                  <h3 className="type-h3 text-text mb-2">{item.title}</h3>
+                  <p className="type-card text-text-secondary mb-0">{item.text}</p>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {auditEntries.length > 0 && (
+            <section className="max-w-7xl mx-auto px-4 pb-10 lg:pb-14">
+              <div className="flex items-end justify-between gap-4 flex-wrap mb-5">
+                <div>
+                  <h2 className="type-h2 text-text mb-1">Public audit chain</h2>
+                  <p className="type-card text-text-secondary mb-0">Recent events from the append-only audit trail.</p>
+                </div>
+                <Link to="/audit" className="btn btn-outline btn-sm">Open audit timeline</Link>
+              </div>
+              <div className="space-y-3">
+                {auditEntries.map((entry) => (
+                  <div key={entry.id} className="surface-quiet flex flex-col md:flex-row md:items-center md:justify-between gap-2">
+                    <div>
+                      <p className="font-semibold text-text mb-0">{describeAuditAction(entry.action)}</p>
+                      <p className="type-meta text-text-muted mb-0">{entry.actor} · {formatAuditTime(entry.createdAt)}</p>
+                    </div>
+                    <code className="type-meta text-text-secondary break-all">{shortAuditHash(entry.hash, 20)}</code>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          <section className="max-w-7xl mx-auto px-4 pb-10 lg:pb-14">
+            <div className="mb-6">
+              <h2 className="type-h2 text-text mb-1">Common questions</h2>
+              <p className="type-card text-text-secondary mb-0">Short answers about voting, receipts, and privacy.</p>
+            </div>
+            <div className="space-y-3">
+              {[
+                ['Can anyone see how I voted?', 'No. Participation records who voted, while ballots record what was chosen without a voter id or timestamp.'],
+                ['What does a receipt prove?', 'It proves your ballot was included in the tally without revealing your choice.'],
+                ['How is one person, one vote enforced?', 'A unique database constraint on participation rejects a second ballot from the same voter in the same election.'],
+                ['Is Open Ballot free?', 'Yes. Account creation, voting, receipt verification, and organization management are free.'],
+              ].map(([question, answer]) => (
+                <details key={question} className="surface-quiet">
+                  <summary className="type-h3 text-text cursor-pointer">{question}</summary>
+                  <p className="type-card text-text-secondary mt-3 mb-0">{answer}</p>
+                </details>
+              ))}
+            </div>
+          </section>
+        </>
       )}
 
       {isOrgAdminUser && (

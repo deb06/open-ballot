@@ -1636,6 +1636,10 @@ function api_routes(): array
             ];
             $prev = $hash;
         }
+        $limit = (int) (query_value($ctx['query'], 'limit', '0') ?? 0);
+        if ($limit > 0) {
+            $entries = array_slice($entries, -$limit);
+        }
         send_json(200, [
             'entries' => $entries,
             'head' => $prev,
