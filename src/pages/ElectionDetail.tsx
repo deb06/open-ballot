@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { api } from '../lib/api'
 import { toast } from '../lib/toast'
 import { useAuth } from '../lib/auth'
-import { Link, useParams, useNavigate } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { canUserVoteInElection, hydrateElectionDetail } from '../lib/election-list.mjs'
 import { addRanking, moveRanking, removeRanking } from '../lib/ranking.mjs'
 
@@ -37,10 +37,10 @@ interface Election {
 export default function ElectionDetail() {
   const { id } = useParams()
   const { user } = useAuth()
-  const navigate = useNavigate()
   const [election, setElection] = useState<Election | null>(null)
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const [ranking, setRanking] = useState<number[]>([])
+  const [receipt, setReceipt] = useState('')
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
 
@@ -96,9 +96,10 @@ export default function ElectionDetail() {
     }
     setSubmitting(true)
     try {
-      await api.post(`/api/elections/${id}/vote`, { candidateIds: ordered })
+      const result = await api.post<{ receipt?: string }>(`/api/elections/${id}/vote`, { candidateIds: ordered })
+      if (result?.receipt) setReceipt(result.receipt)
+      setElection((current) => current ? { ...current, hasVoted: true } : current)
       toast('Ballot cast successfully!', 'success')
-      navigate(`/election/${id}`)
     } catch (err: any) {
       toast(err.message || 'Failed to cast ballot', 'error')
     } finally {
@@ -125,7 +126,7 @@ export default function ElectionDetail() {
               <h1 className="text-2xl font-semibold text-text">{election.title}</h1>
               <p className="text-text-secondary">{election.description || 'No description provided.'}</p>
             </div>
-            <span className="text-xs font-bold tracking-[0.06em] uppercase border rounded px-[11px] py-[4px] text-[var(--success)] bg-[var(--success-soft)] border-[rgba(52,211,153,0.28)]">
+            <span className={`status-tag ${election.status === 'open' ? 'status-tag-open' : election.status === 'scheduled' ? 'status-tag-scheduled' : 'status-tag-closed'}`}>
               {election.status}
             </span>
           </div>
@@ -145,6 +146,18 @@ export default function ElectionDetail() {
             <div className="rounded-lg bg-[var(--panel-strong)] border border-[var(--line)] p-4">
               <p className="text-text-secondary">Voting is closed for this election.</p>
             </div>
+          )}
+
+          {receipt && (
+            <section className="surface-primary mt-6" aria-live="polite">
+              <p className="eyebrow">Ballot cast</p>
+              <h2 className="type-h2 text-text mb-2">Keep this receipt</h2>
+              <p className="type-card text-text-secondary">
+                This code proves your ballot was counted without revealing how you voted. Save it somewhere safe.
+              </p>
+              <p className="font-mono text-xl sm:text-2xl font-semibold text-accent-bright break-all my-4">{receipt}</p>
+              <Link to={`/verify?code=${encodeURIComponent(receipt)}`} className="btn btn-primary btn-sm">Verify this receipt</Link>
+            </section>
           )}
 
           {election.status === 'open' && !election.hasVoted && !user && (

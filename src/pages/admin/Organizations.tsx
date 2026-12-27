@@ -141,8 +141,8 @@ export default function AdminOrganizations() {
                       <span
                         className={`inline-flex items-center gap-1.5 px-[10px] py-[3px] rounded-[7px] text-[0.72rem] font-bold border ${
                           org.status === 'active'
-                            ? 'text-[var(--success)] bg-[var(--success-soft)] border-[rgba(52,211,153,0.4)]'
-                            : 'text-[var(--danger)] bg-[var(--danger-soft)] border-[rgba(248,113,113,0.4)]'
+                            ? 'text-[var(--success)] bg-[var(--success-soft)] border-[var(--success-border)]'
+                            : 'text-[var(--danger)] bg-[var(--danger-soft)] border-[var(--danger-border)]'
                         }`}
                       >
                         <span className="w-1.5 h-1.5 rounded-full bg-current" />

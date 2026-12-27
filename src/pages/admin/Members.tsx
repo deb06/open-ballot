@@ -225,7 +225,7 @@ export default function AdminMembers() {
           </form>
 
           {lastLink && (
-            <div className="mt-4 rounded-lg bg-[var(--success-soft)] border border-[rgba(52,211,153,0.4)] p-4">
+            <div className="mt-4 rounded-lg bg-[var(--success-soft)] border border-[var(--success-border)] p-4">
               <p className="text-[0.85rem] text-text font-semibold mb-2">Invitation link (dev mode)</p>
               <p className="text-[0.75rem] text-text-secondary mb-2 break-all font-mono">{lastLink}</p>
               <p className="text-[0.72rem] text-text-muted">

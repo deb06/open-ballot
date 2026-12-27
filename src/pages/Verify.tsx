@@ -1,12 +1,16 @@
 import React, { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { toast } from '../lib/toast'
 
 export default function Verify() {
   const { user } = useAuth()
-  const [code, setCode] = useState('')
+  const [searchParams] = useSearchParams()
+  const [code, setCode] = useState(() => {
+    const initial = searchParams.get('code') || ''
+    return initial.replace(/-/g, '').toUpperCase().match(/.{1,4}/g)?.join('-') || ''
+  })
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState<any>(null)
   const [error, setError] = useState('')

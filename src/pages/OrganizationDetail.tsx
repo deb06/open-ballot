@@ -114,14 +114,16 @@ export default function OrganizationDetail() {
             {elections.map((election) => (
               <div
                 key={election.id}
-                className="group relative flex flex-col gap-[14px] p-[22px] rounded-lg bg-[var(--panel)] border border-[var(--line)] shadow-[var(--shadow-sm)] transition-[transform_0.2s_ease,border-color_0.2s_ease,box-shadow_0.2s_ease] hover:translate-y-[-3px] hover:border-[var(--line-strong)] hover:shadow-[var(--shadow)]"
+                className="surface-primary group relative flex flex-col gap-3 transition-colors hover:border-[var(--line-strong)]"
               >
                 <div className="flex items-center justify-between gap-3">
                   <span
-                    className={`text-xs font-bold tracking-[0.06em] uppercase border rounded px-[11px] py-[4px] ${
+                    className={`status-tag ${
                       election.status === 'open'
-                        ? 'text-[var(--success)] bg-[var(--success-soft)] border-[rgba(52,211,153,0.28)]'
-                        : 'text-text-secondary bg-[var(--panel-strong)] border-[var(--line-strong)]'
+                        ? 'status-tag-open'
+                        : election.status === 'scheduled'
+                          ? 'status-tag-scheduled'
+                          : 'status-tag-closed'
                     }`}
                   >
                     {statusLabel[election.status] ?? election.status}
@@ -130,8 +132,8 @@ export default function OrganizationDetail() {
                     {election.candidateCount} {election.candidateCount === 1 ? 'candidate' : 'candidates'}
                   </span>
                 </div>
-                <h3 className="text-[1.16rem] leading-[1.3] font-semibold text-text">{election.title}</h3>
-                <p className="text-[0.9rem] text-text-secondary line-clamp-3">
+                <h3 className="type-h3 text-text mb-0">{election.title}</h3>
+                <p className="type-card text-text-secondary line-clamp-3 mb-0">
                   {election.description || 'No description was provided for this election.'}
                 </p>
                 <div className="flex items-center justify-between gap-[16px] mt-auto pt-[14px] border-t border-[var(--line)] font-[0.8rem] text-text-secondary">

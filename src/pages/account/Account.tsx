@@ -305,7 +305,7 @@ export default function Account() {
           </section>
 
           {/* Danger zone */}
-          <section className="rounded-lg bg-[var(--panel)] border border-[rgba(248,113,113,0.4)] p-[clamp(18px,2.4vw,24px)] space-y-5">
+          <section className="rounded-lg bg-[var(--panel)] border border-[var(--danger-border)] p-[clamp(18px,2.4vw,24px)] space-y-5">
             <h2 className="text-[1.05rem] font-semibold text-text">Delete account</h2>
             <p className="text-[0.88rem] text-text-secondary leading-[1.55]">
               Erasing your account removes your name, email and personal data within 30 days. Anonymous ballot receipts remain — they cannot identify you.

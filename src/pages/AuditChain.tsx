@@ -57,7 +57,7 @@ export default function AuditChain() {
     <main className="max-w-5xl mx-auto px-4 py-10 lg:py-14">
       <header className="max-w-3xl mb-8">
         <p className="eyebrow">PUBLIC AUDIT CHAIN</p>
-        <h1 className="font-display text-[clamp(2.25rem,5vw,3.5rem)] leading-[1.05] tracking-[-0.035em] text-text mb-4">
+        <h1 className="type-display text-text mb-4">
           Every event, in order
         </h1>
         <p className="text-text-secondary text-lg max-w-[62ch]">
@@ -84,7 +84,7 @@ export default function AuditChain() {
         </section>
       ) : (
         <>
-          <section aria-label="Audit chain summary" className="rounded-lg border border-[var(--line)] bg-[var(--panel)] p-5 mb-6">
+          <section aria-label="Audit chain summary" className="surface-secondary mb-6">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
                 <p className="text-xs text-text-faint uppercase mb-1">Events</p>
@@ -103,7 +103,7 @@ export default function AuditChain() {
 
           <ol className="space-y-3" aria-label="Audit events in chronological order">
             {entries.map((entry) => (
-              <li key={entry.id} className="rounded-lg border border-[var(--line)] bg-[var(--panel)] p-4">
+              <li key={entry.id} className="surface-quiet">
                 <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2 mb-1">

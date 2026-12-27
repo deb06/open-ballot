@@ -67,7 +67,7 @@ export default function DataRequest() {
       </section>
 
       {submitted ? (
-        <section className="mb-10 rounded-lg bg-[var(--success-soft)] border border-[rgba(52,211,153,0.4)] p-6">
+        <section className="mb-10 rounded-lg bg-[var(--success-soft)] border border-[var(--success-border)] p-6">
           <h2 className="text-xl font-semibold text-text mb-4">Request Received</h2>
           <div className="space-y-4 text-text-secondary leading-relaxed">
             <p>We have received your <strong>{requestTypes.find((r) => r.key === type)?.label}</strong> request for <strong>{email}</strong>.</p>

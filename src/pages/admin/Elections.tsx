@@ -51,7 +51,7 @@ export default function AdminElections() {
     <div className="px-4 lg:px-0 py-8">
       <header className="max-w-3xl mb-8">
         <p className="eyebrow">ADMINISTRATION</p>
-        <h1 className="font-display text-[clamp(2rem,4vw,3rem)] leading-[1.08] tracking-[-0.03em] text-text mb-3">
+        <h1 className="type-display text-text mb-3">
           Elections
         </h1>
         <p className="text-text-secondary">
@@ -83,7 +83,7 @@ export default function AdminElections() {
             const opens = formatElectionDate(election.opensAt)
             const closes = formatElectionDate(election.closesAt)
             return (
-              <article key={election.id} className="flex min-w-0 flex-col gap-4 rounded-lg border border-[var(--line)] bg-[var(--panel)] p-5">
+              <article key={election.id} className="surface-primary flex min-w-0 flex-col gap-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
                     <h2 className="font-display text-xl leading-snug text-text mb-1 break-words">{election.title}</h2>

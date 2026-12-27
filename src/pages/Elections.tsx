@@ -27,9 +27,9 @@ interface Election {
 }
 
 const statusStyles: Record<ElectionStatus, string> = {
-  open: 'text-[var(--success)] bg-[var(--success-soft)] border-[rgba(52,211,153,0.28)]',
-  scheduled: 'text-[var(--accent-bright)] bg-[var(--accent-soft)] border-[rgba(217,164,65,0.28)]',
-  closed: 'text-text-secondary bg-[var(--panel-strong)] border-[var(--line-strong)]',
+  open: 'status-tag status-tag-open',
+  scheduled: 'status-tag status-tag-scheduled',
+  closed: 'status-tag status-tag-closed',
 }
 
 function numberLabel(value: number): string {
@@ -92,7 +92,7 @@ export default function Elections() {
     <main className="max-w-7xl mx-auto px-4 py-10 lg:py-14">
       <header className="max-w-3xl mb-8">
         <p className="eyebrow">PUBLIC BALLOTS</p>
-        <h1 className="font-display text-[clamp(2.25rem,5vw,3.5rem)] leading-[1.05] tracking-[-0.035em] text-text mb-4">
+        <h1 className="type-display text-text mb-4">
           Browse elections
         </h1>
         <p className="text-text-secondary text-lg max-w-[62ch]">
@@ -165,9 +165,9 @@ export default function Elections() {
               : 'View election'
 
             return (
-              <article key={election.id} className="flex min-w-0 flex-col gap-4 rounded-lg border border-[var(--line)] bg-[var(--panel)] p-5 shadow-[var(--shadow-sm)] transition-colors hover:border-[var(--line-strong)]">
+              <article key={election.id} className="surface-primary flex min-w-0 flex-col gap-4 transition-colors hover:border-[var(--line-strong)]">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className={`text-xs font-bold uppercase tracking-[0.06em] border rounded px-[11px] py-[4px] ${statusStyles[election.status]}`}>
+                  <span className={statusStyles[election.status]}>
                     {election.status}
                   </span>
                   <div className="flex items-center gap-2 text-xs text-text-muted">
@@ -177,10 +177,10 @@ export default function Elections() {
                 </div>
 
                 <div className="min-w-0">
-                  <h2 className="font-display text-xl leading-snug text-text mb-2 break-words">
+                  <h2 className="type-h3 text-text mb-2 break-words">
                     <Link to={`/election/${election.id}`} className="hover:text-[var(--accent-bright)]">{election.title}</Link>
                   </h2>
-                  <p className="text-sm text-text-secondary mb-0 line-clamp-3">
+                  <p className="type-card text-text-secondary mb-0 line-clamp-3">
                     {election.description?.trim() || 'No description was provided for this ballot.'}
                   </p>
                 </div>
